@@ -167,3 +167,7 @@ Possible future improvements:
   * Markdown
   * PDF
 * Historical report comparison
+
+## License
+
+This project is licensed under the GNU General Public License v3.0 or later — see [COPYING](COPYING) for details.
