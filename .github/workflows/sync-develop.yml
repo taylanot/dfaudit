@@ -1,0 +1,59 @@
+name: Sync develop with main
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    name: Merge main into develop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync main into develop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! git ls-remote --exit-code --heads origin develop >/dev/null 2>&1; then
+            echo "Branch 'develop' does not exist on origin yet; skipping sync."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin main develop
+          git checkout -B develop origin/develop
+
+          if git merge-base --is-ancestor origin/main develop; then
+            echo "'develop' is already up to date with 'main'."
+            exit 0
+          fi
+
+          if git merge --no-edit origin/main; then
+            if git push origin develop; then
+              echo "Successfully synced 'main' into 'develop'."
+              exit 0
+            fi
+
+            echo "Direct push to 'develop' was rejected (likely branch protection); opening a sync PR."
+            SYNC_BRANCH="sync/main-to-develop"
+            git checkout -B "$SYNC_BRANCH"
+            git push --force-with-lease origin "$SYNC_BRANCH"
+            gh pr create \
+              --base develop \
+              --head "$SYNC_BRANCH" \
+              --title "Sync main into develop" \
+              --body "Automated sync of \`main\` into \`develop\` after a merge to \`main\`." \
+              || echo "A sync PR already exists and has been updated."
+          else
+            echo "Merge conflict between 'main' and 'develop'; manual resolution required."
+            exit 1
+          fi

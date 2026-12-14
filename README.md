@@ -168,6 +168,10 @@ Possible future improvements:
   * PDF
 * Historical report comparison
 
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, branching workflow, and commit guidelines.
+
 ## License
 
 This project is licensed under the GNU General Public License v3.0 or later — see [COPYING](COPYING) for details.
