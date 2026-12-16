@@ -38,3 +38,24 @@ pub struct Package {
 
   pub version: String,
 }
+
+impl AuditReport {
+  pub fn sort_packages(&mut self) {
+    let sort_fn = |pkgs: &mut Vec<Package>| {
+      pkgs.sort_by(|a, b| {
+        a.name
+          .to_lowercase()
+          .cmp(&b.name.to_lowercase())
+          .then_with(|| a.name.cmp(&b.name))
+      });
+    };
+
+    if let Some(pkgs) = &mut self.python_packages {
+      sort_fn(pkgs);
+    }
+
+    if let Some(pkgs) = &mut self.r_packages {
+      sort_fn(pkgs);
+    }
+  }
+}
