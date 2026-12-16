@@ -29,7 +29,7 @@ cargo test --test integ -- --ignored
 ## Branching & Pull Requests
 
 - `main` is the protected release branch. Do not push directly to `main`.
-- `develop` is the integration branch for ongoing work. After every merge to `main`, `develop` is automatically synced with `main` via `.github/workflows/sync-develop.yml`.
+- `develop` is the integration branch for ongoing work.
 - Create a short-lived feature or fix branch off `develop` (e.g., `feat/my-feature` or `fix/my-bug`) and open a Pull Request against `develop`.
 - Keep PRs focused and include tests for new behavior or bug fixes.
 
