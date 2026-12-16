@@ -283,26 +283,43 @@ td[colspan]{
 "##);
 
   /*
-   * Walk all audit directories
+   * Walk all audit directories and sort projects alphabetically
    */
-  for entry in
-    walkdir::WalkDir::new(audit_root).into_iter().filter_map(Result::ok)
-  {
-    if !entry.file_type().is_file() {
-      continue;
-    }
+  let mut report_paths: Vec<_> = walkdir::WalkDir::new(audit_root)
+    .into_iter()
+    .filter_map(Result::ok)
+    .filter(|entry| {
+      entry.file_type().is_file() && entry.file_name() == "audit-report.json"
+    })
+    .map(|entry| entry.into_path())
+    .collect();
 
-    if entry.file_name() != "audit-report.json" {
-      continue;
-    }
+  report_paths.sort_by(|a, b| {
+    let name_a = a
+      .parent()
+      .and_then(|p| p.file_name())
+      .unwrap_or_default()
+      .to_string_lossy();
+    let name_b = b
+      .parent()
+      .and_then(|p| p.file_name())
+      .unwrap_or_default()
+      .to_string_lossy();
 
-    let report_path = entry.path();
+    name_a
+      .to_lowercase()
+      .cmp(&name_b.to_lowercase())
+      .then_with(|| name_a.cmp(&name_b))
+  });
 
-    let contents = fs::read_to_string(report_path)?;
+  for report_path in report_paths {
+    let contents = fs::read_to_string(&report_path)?;
 
-    let audit: AuditReport = serde_json::from_str(&contents)?;
+    let mut audit: AuditReport = serde_json::from_str(&contents)?;
 
-    let modified = fs::metadata(report_path)?.modified()?;
+    audit.sort_packages();
+
+    let modified = fs::metadata(&report_path)?.modified()?;
 
     let modified: DateTime<Local> = modified.into();
 
@@ -644,5 +661,86 @@ mod tests {
     let html = fs::read_to_string(temp.path().join("index.html")).unwrap();
 
     assert!(html.contains("A web server image"));
+  }
+
+  #[test]
+  fn orders_projects_alphabetically() {
+    let temp = tempdir().unwrap();
+
+    let report = AuditReport {
+      description: None,
+      python_packages: None,
+      r_packages: None,
+    };
+
+    write_report(temp.path(), "zebra-app", &report);
+    write_report(temp.path(), "Beta-app", &report);
+    write_report(temp.path(), "alpha-app", &report);
+
+    generate(temp.path()).unwrap();
+
+    let html = fs::read_to_string(temp.path().join("index.html")).unwrap();
+
+    let pos_alpha = html.find("<h2>alpha-app</h2>").unwrap();
+    let pos_beta = html.find("<h2>Beta-app</h2>").unwrap();
+    let pos_zebra = html.find("<h2>zebra-app</h2>").unwrap();
+
+    assert!(pos_alpha < pos_beta);
+    assert!(pos_beta < pos_zebra);
+  }
+
+  #[test]
+  fn orders_packages_alphabetically() {
+    let temp = tempdir().unwrap();
+
+    let report = AuditReport {
+      description: None,
+      python_packages: Some(vec![
+        Package {
+          name: "requests".into(),
+          version: "2.32.0".into(),
+        },
+        Package {
+          name: "Flask".into(),
+          version: "3.0.0".into(),
+        },
+        Package {
+          name: "aiohttp".into(),
+          version: "3.9.0".into(),
+        },
+      ]),
+      r_packages: Some(vec![
+        Package {
+          name: "MASS".into(),
+          version: "7.3".into(),
+        },
+        Package {
+          name: "dplyr".into(),
+          version: "1.1.4".into(),
+        },
+        Package {
+          name: "ggplot2".into(),
+          version: "3.5.1".into(),
+        },
+      ]),
+    };
+
+    write_report(temp.path(), "my-app", &report);
+
+    generate(temp.path()).unwrap();
+
+    let html = fs::read_to_string(temp.path().join("index.html")).unwrap();
+
+    let pos_aiohttp = html.find("data-name=\"aiohttp\"").unwrap();
+    let pos_flask = html.find("data-name=\"flask\"").unwrap();
+    let pos_requests = html.find("data-name=\"requests\"").unwrap();
+    assert!(pos_aiohttp < pos_flask);
+    assert!(pos_flask < pos_requests);
+
+    let pos_dplyr = html.find("data-name=\"dplyr\"").unwrap();
+    let pos_ggplot2 = html.find("data-name=\"ggplot2\"").unwrap();
+    let pos_mass = html.find("data-name=\"mass\"").unwrap();
+    assert!(pos_dplyr < pos_ggplot2);
+    assert!(pos_ggplot2 < pos_mass);
   }
 }
